@@ -181,11 +181,20 @@ def transcribe_audio(
     *,
     model_size: str = DEFAULT_MODEL_SIZE,
     progress_callback: Callable[[float], None] | None = None,
+    initial_prompt: str | None = None,
 ) -> str:
     """Transcribe raw audio data (int16 numpy array) using faster-whisper.
 
     Passes the audio directly to the model as a float32 array, avoiding
     temp WAV file I/O. Used by ChunkManager for individual chunks.
+
+    Args:
+        audio_data: Raw int16 audio samples.
+        model_size: Whisper model size.
+        progress_callback: Called with progress fraction (0.0-1.0).
+        initial_prompt: Prior transcript text to condition decoding.
+            Whisper uses this to bias toward consistent vocabulary, style,
+            and boundary continuity. Capped at 224 tokens (~150 words).
     """
     logger.info("Transcribing with model '%s'...", model_size)
     audio_duration = len(audio_data) / SAMPLE_RATE
@@ -199,7 +208,12 @@ def transcribe_audio(
         saved_stdout = sys.stdout
         sys.stdout = devnull
         try:
-            segments, _ = model.transcribe(audio_float, beam_size=WHISPER_BEAM_SIZE)
+            transcribe_kwargs: dict[str, object] = {
+                "beam_size": WHISPER_BEAM_SIZE,
+            }
+            if initial_prompt:
+                transcribe_kwargs["initial_prompt"] = initial_prompt
+            segments, _ = model.transcribe(audio_float, **transcribe_kwargs)
             text_parts = []
             for seg in segments:
                 text_parts.append(seg.text.strip())
