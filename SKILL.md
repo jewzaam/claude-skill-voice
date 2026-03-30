@@ -11,13 +11,12 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 1. **Run the voice script** via Bash with `run_in_background: true` (recording has no time limit — the user controls when to stop via the GUI):
    ```
-   ~/.claude/venvs/voice/bin/python <skill_base_dir>/scripts/voice.py --stream --debug ~/.config/claude-skill-voice/debug.log
+   ~/.claude/venvs/voice/bin/python <skill_base_dir>/scripts/voice.py --debug ~/.config/claude-skill-voice/debug.log
    ```
    - On Windows, use `~/.claude/venvs/voice/Scripts/python.exe` instead of the Unix path above.
    - Use `run_in_background: true` on the Bash tool call. This avoids the 2-minute default timeout killing long recordings. You will be notified when the recording finishes.
    - Replace `<skill_base_dir>` with the directory containing this SKILL.md file.
-   - `--stream` and `--debug` are always included in the command above. Do not remove them.
-     - `--stream` prints transcript chunks to stdout as they complete during recording. This gives the user visible feedback that transcription is working, and preserves partial transcript if the tool crashes mid-session.
+   - `--debug` is always included in the command above. Do not remove it.
      - `--debug <path>` writes debug-level logging to the specified file (the directory is created automatically). The log is overwritten each session. This tool is a work in progress — the debug log is essential for triaging failures.
    - Optional flags:
      - `--model tiny|base|small` (default: `base`). Use the model the user specifies, or `base` if unspecified.
@@ -27,7 +26,7 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 2. **Wait for completion** -- after launching in the background, tell the user that recording has started and they should press Done (or Enter) when finished. You will be automatically notified when the background task completes. Then read the output file to get the transcript.
 
 3. **Parse the output** -- stdout uses marker lines to delimit the transcript:
-   - `[CANCEL]` — the user cancelled. This can appear alone (cancelled before speaking) or after `[BEGIN ...]` and partial transcript lines (cancelled during transcription). In either case, **do nothing** — do not ask them to try again, do not comment on it. Discard any partial transcript. Just stop.
+   - `[CANCEL]` — the user cancelled. **Do nothing** — do not ask them to try again, do not comment on it. Just stop.
    - `[BEGIN version=X.Y.Z]` — marks the start of transcript output. The version attribute identifies which build produced the output. All lines between `[BEGIN ...]` and `[END]` are transcript text. Line breaks within the transcript indicate the user paused (via the Pause button or a natural gap in speech). Match `[BEGIN` as a prefix — ignore attributes when parsing.
    - `[END]` — marks the end of transcript output. If there is no text between `[BEGIN ...]` and `[END]`, no speech was detected — tell the user and ask them to try again.
 

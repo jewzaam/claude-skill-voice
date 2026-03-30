@@ -254,6 +254,18 @@ class ChunkManager:
         """True when worker has finished processing all chunks."""
         return self._finished.is_set()
 
+    @staticmethod
+    def _build_rolling_prompt(transcripts: list[str], max_words: int = 150) -> str:
+        """Build a rolling context prompt from prior transcripts.
+
+        Returns the last ~max_words words of accumulated transcript text.
+        Whisper uses this to bias decoding toward consistent vocabulary,
+        style, and boundary continuity across chunks.
+        """
+        full_text = " ".join(t for t in transcripts if t)
+        words = full_text.split()
+        return " ".join(words[-max_words:])
+
     def _worker_loop(self) -> None:
         """Process chunks from the queue until sentinel."""
         chunk_num = 0
@@ -294,10 +306,14 @@ class ChunkManager:
                             fraction * chunk_samples
                         )
 
+                    # Build rolling context from prior chunks
+                    prompt = self._build_rolling_prompt(self._transcripts)
+
                     text = transcribe_audio(
                         trimmed,
                         model_size=self._model_size,
                         progress_callback=on_segment_progress,
+                        initial_prompt=prompt if prompt else None,
                     )
                     # Ensure we account for the full chunk
                     self._total_samples_done = samples_before + chunk_samples

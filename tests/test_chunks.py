@@ -239,7 +239,13 @@ class TestChunkManager:
 
         call_count = [0]
 
-        def fake_transcribe(audio_data, *, model_size="small", progress_callback=None):
+        def fake_transcribe(
+            audio_data,
+            *,
+            model_size="small",
+            progress_callback=None,
+            initial_prompt=None,
+        ):
             call_count[0] += 1
             return f"chunk{call_count[0]}"
 
@@ -277,7 +283,11 @@ class TestChunkManager:
         call_count = [0]
 
         def fail_then_succeed(
-            audio_data, *, model_size="small", progress_callback=None
+            audio_data,
+            *,
+            model_size="small",
+            progress_callback=None,
+            initial_prompt=None,
         ):
             call_count[0] += 1
             if call_count[0] == 1:
@@ -377,6 +387,102 @@ class TestChunkManager:
 
         assert mgr.is_done() is True
 
+    def test_initial_prompt_passed_to_transcribe(self):
+        """Worker passes rolling context from prior chunks as initial_prompt."""
+        mgr = ChunkManager(model_size="tiny")
+        chunks = self._make_chunks(16000, 16000, 16000)
+        mgr.bind_chunks(chunks)
+
+        calls = []
+
+        def tracking_transcribe(
+            audio_data,
+            *,
+            model_size="small",
+            progress_callback=None,
+            initial_prompt=None,
+        ):
+            calls.append(initial_prompt)
+            return f"word{len(calls)}"
+
+        with patch("chunks.transcribe_audio", side_effect=tracking_transcribe):
+            mgr.start_worker()
+            mgr.flush(boundary=1)
+            mgr.flush(boundary=2)
+            mgr.flush()
+            mgr.finish(timeout=5)
+
+        # First chunk: no prior context
+        assert calls[0] is None
+        # Second chunk: context from first chunk
+        assert calls[1] == "word1"
+        # Third chunk: context from first two chunks
+        assert calls[2] == "word1 word2"
+
+    def test_initial_prompt_truncated_to_max_words(self):
+        """Rolling prompt is capped at 150 words."""
+        mgr = ChunkManager(model_size="tiny")
+        # Create enough chunks to exceed 150 words
+        chunks = self._make_chunks(*([16000] * 5))
+        mgr.bind_chunks(chunks)
+
+        calls = []
+
+        def tracking_transcribe(
+            audio_data,
+            *,
+            model_size="small",
+            progress_callback=None,
+            initial_prompt=None,
+        ):
+            calls.append(initial_prompt)
+            # Return 40 words per chunk (200 total > 150 cap)
+            return " ".join(f"w{i}" for i in range(40))
+
+        with patch("chunks.transcribe_audio", side_effect=tracking_transcribe):
+            mgr.start_worker()
+            for i in range(1, 6):
+                mgr.flush(boundary=i)
+            mgr.finish(timeout=5)
+
+        # Last call should have at most 150 words
+        last_prompt = calls[-1]
+        assert last_prompt is not None
+        assert len(last_prompt.split()) <= 150
+
+    def test_initial_prompt_skipped_for_silence_chunks(self):
+        """Silence-only chunks don't corrupt the rolling prompt."""
+        mgr = ChunkManager(model_size="tiny")
+        # First chunk: speech, second: silence, third: speech
+        speech = np.full((16000, 1), 2000, dtype=np.int16)
+        silence = np.zeros((16000, 1), dtype=np.int16)
+        chunks = [speech, silence, speech]
+        mgr.bind_chunks(chunks)
+
+        calls = []
+
+        def tracking_transcribe(
+            audio_data,
+            *,
+            model_size="small",
+            progress_callback=None,
+            initial_prompt=None,
+        ):
+            calls.append(initial_prompt)
+            return "hello"
+
+        with patch("chunks.transcribe_audio", side_effect=tracking_transcribe):
+            mgr.start_worker()
+            mgr.flush(boundary=1)
+            mgr.flush(boundary=2)
+            mgr.flush()
+            mgr.finish(timeout=5)
+
+        # Only 2 transcribe calls (silence chunk skipped)
+        assert len(calls) == 2
+        assert calls[0] is None  # first chunk, no context
+        assert calls[1] == "hello"  # context from first chunk only
+
     def test_finish_without_start_is_safe(self):
         mgr = ChunkManager(model_size="tiny")
         chunks = self._make_chunks(16000)
@@ -384,6 +490,38 @@ class TestChunkManager:
         # finish without starting worker — should not raise
         mgr.finish(timeout=1)
         assert mgr.get_transcript() == ""
+
+
+class TestBuildRollingPrompt:
+    """Tests for ChunkManager._build_rolling_prompt()."""
+
+    def test_empty_transcripts(self):
+        assert ChunkManager._build_rolling_prompt([]) == ""
+
+    def test_single_transcript(self):
+        assert ChunkManager._build_rolling_prompt(["hello world"]) == "hello world"
+
+    def test_multiple_transcripts_joined(self):
+        result = ChunkManager._build_rolling_prompt(["hello", "world"])
+        assert result == "hello world"
+
+    def test_truncates_to_max_words(self):
+        words = [f"word{i}" for i in range(200)]
+        result = ChunkManager._build_rolling_prompt([" ".join(words)])
+        assert len(result.split()) == 150
+        # Should keep the LAST 150 words
+        assert result.startswith("word50")
+        assert result.endswith("word199")
+
+    def test_custom_max_words(self):
+        words = [f"w{i}" for i in range(20)]
+        result = ChunkManager._build_rolling_prompt([" ".join(words)], max_words=10)
+        assert len(result.split()) == 10
+        assert result.startswith("w10")
+
+    def test_skips_empty_transcripts(self):
+        result = ChunkManager._build_rolling_prompt(["hello", "", "world"])
+        assert result == "hello world"
 
 
 class TestTrimSilence:
