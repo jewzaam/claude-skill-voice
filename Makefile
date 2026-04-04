@@ -22,7 +22,7 @@ $(PYTHON):
 	python3 -m venv $(VENV_DIR)
 
 install: $(PYTHON)  ## Install local-transcribe into venv
-	$(PYTHON) -m pip install "git+$(REPO_URL)"
+	$(PYTHON) -m pip install "git+$(REPO_URL)@v0.3.0"
 	@echo ""
 	@echo "Installed. Binary at: $(LOCAL_TRANSCRIBE)"
 

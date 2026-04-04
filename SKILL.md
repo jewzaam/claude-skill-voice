@@ -11,7 +11,7 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 1. **Run local-transcribe** via Bash with `run_in_background: true` (recording has no time limit — the user controls when to stop via the GUI):
    ```
-   ~/.claude/claude-skill-voice/venv/bin/local-transcribe record --debug ~/.config/claude-skill-voice/debug.log
+   ~/.claude/claude-skill-voice/venv/bin/local-transcribe record --config ~/.config/local-transcribe-config.json --debug ~/.config/claude-skill-voice/debug.log
    ```
    - On Windows, use `~/.claude/claude-skill-voice/venv/Scripts/local-transcribe.exe` instead of the Unix path above.
    - Use `run_in_background: true` on the Bash tool call. This avoids the 2-minute default timeout killing long recordings. You will be notified when the recording finishes.
