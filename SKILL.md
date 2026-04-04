@@ -11,9 +11,8 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 1. **Run local-transcribe** via Bash with `run_in_background: true` (recording has no time limit — the user controls when to stop via the GUI):
    ```
-   ~/.claude/claude-skill-voice/venv/bin/local-transcribe record --config ~/.config/local-transcribe-config.json --debug ~/.config/claude-skill-voice/debug.log
+   local-transcribe record --config ~/.config/local-transcribe-config.json --debug ~/.config/claude-skill-voice/debug.log
    ```
-   - On Windows, use `~/.claude/claude-skill-voice/venv/Scripts/local-transcribe.exe` instead of the Unix path above.
    - Use `run_in_background: true` on the Bash tool call. This avoids the 2-minute default timeout killing long recordings. You will be notified when the recording finishes.
    - `--debug` is always included in the command above. Do not remove it.
      - `--debug <path>` writes debug-level logging to the specified file (the directory is created automatically). The log is overwritten each session. This tool is a work in progress — the debug log is essential for triaging failures.
@@ -30,6 +29,6 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 4. **Handle errors** (non-zero exit, no `[BEGIN` line):
    - If stderr contains "already running", tell the user: "A voice recording session is already in progress. Please finish that session before starting a new one."
-   - For other failures (e.g., `ModuleNotFoundError`, missing binary, or import errors), tell the user: "Voice capture failed. Make sure you've run `make install` in the skill directory (e.g., `cd ~/.claude/skills/voice && make install`) to install local-transcribe." Also suggest checking microphone permissions if the error is not dependency-related.
+   - For other failures (e.g., `ModuleNotFoundError`, missing binary, or import errors), tell the user: "Voice capture failed. Make sure [local-transcribe](https://github.com/jewzaam/local-transcribe) is installed and on your PATH (e.g., `uv tool install local-transcribe` or `pipx install local-transcribe`)." Also suggest checking microphone permissions if the error is not dependency-related.
 
 5. **Respond to the transcript** -- treat the captured text as if the user had typed it directly. Do not quote or parrot it back; just act on it naturally.
