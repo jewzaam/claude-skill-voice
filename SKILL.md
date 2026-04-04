@@ -9,19 +9,17 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 ## Steps
 
-1. **Run the voice script** via Bash with `run_in_background: true` (recording has no time limit — the user controls when to stop via the GUI):
+1. **Run local-transcribe** via Bash with `run_in_background: true` (recording has no time limit — the user controls when to stop via the GUI):
    ```
-   ~/.claude/venvs/voice/bin/python <skill_base_dir>/scripts/voice.py --debug ~/.config/claude-skill-voice/debug.log
+   ~/.claude/claude-skill-voice/venv/bin/local-transcribe record --debug ~/.config/claude-skill-voice/debug.log
    ```
-   - On Windows, use `~/.claude/venvs/voice/Scripts/python.exe` instead of the Unix path above.
+   - On Windows, use `~/.claude/claude-skill-voice/venv/Scripts/local-transcribe.exe` instead of the Unix path above.
    - Use `run_in_background: true` on the Bash tool call. This avoids the 2-minute default timeout killing long recordings. You will be notified when the recording finishes.
-   - Replace `<skill_base_dir>` with the directory containing this SKILL.md file.
    - `--debug` is always included in the command above. Do not remove it.
      - `--debug <path>` writes debug-level logging to the specified file (the directory is created automatically). The log is overwritten each session. This tool is a work in progress — the debug log is essential for triaging failures.
    - Optional flags:
-     - `--model tiny|base|small` (default: `base`). Use the model the user specifies, or `base` if unspecified.
+     - `--model tiny|base|small|medium|large` (default: `small`). Use the model the user specifies, or `small` if unspecified.
      - `--device DEVICE_ID` to select a specific audio input device.
-     - `--list-devices` to show available input devices and exit.
 
 2. **Wait for completion** -- after launching in the background, tell the user that recording has started and they should press Done (or Enter) when finished. You will be automatically notified when the background task completes. Then read the output file to get the transcript.
 
@@ -32,6 +30,6 @@ Record audio from the user's microphone, transcribe it locally, and treat the tr
 
 4. **Handle errors** (non-zero exit, no `[BEGIN` line):
    - If stderr contains "already running", tell the user: "A voice recording session is already in progress. Please finish that session before starting a new one."
-   - For other failures (e.g., `ModuleNotFoundError`, missing Python executable, or import errors), tell the user: "Voice capture failed. Make sure you've run `make install` in your skills/voice directory (e.g., `cd ~/.claude/skills/voice && make install`) to create the virtual environment and install dependencies." Also suggest checking microphone permissions if the error is not dependency-related.
+   - For other failures (e.g., `ModuleNotFoundError`, missing binary, or import errors), tell the user: "Voice capture failed. Make sure you've run `make install` in the skill directory (e.g., `cd ~/.claude/skills/voice && make install`) to install local-transcribe." Also suggest checking microphone permissions if the error is not dependency-related.
 
 5. **Respond to the transcript** -- treat the captured text as if the user had typed it directly. Do not quote or parrot it back; just act on it naturally.
