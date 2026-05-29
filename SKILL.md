@@ -1,5 +1,6 @@
 ---
 name: voice
+model: haiku
 description: "Trigger on `/voice` -- voice-to-text input for Claude Code. Records audio from the microphone, transcribes locally with faster-whisper, and returns the transcript as the user's prompt."
 ---
 
